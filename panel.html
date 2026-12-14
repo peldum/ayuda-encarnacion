@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no, address=no, email=no">
+<title>Panel técnico · Mapa de emergencia</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#171b20);--bg2:light-dark(#f2f4f6,#20252c);--ink:light-dark(#14181d,#eef1f4);
+  --mut:light-dark(#5b6570,#a3adb8);--line:light-dark(#dde2e7,#323a43);--grey:light-dark(#b9c0c8,#4a535d);
+  --ok:#1f9d55;--bad:#d7263d;--acc:#2563eb;--okf:light-dark(#7fcf97,#2f7a4a);--badf:light-dark(#eba6ae,#8a3440)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#14181d;color:#fff;padding:14px 16px 12px}
+header h1{margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header p{margin:2px 0 0;font-size:13px;color:#c9d0d7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header a{color:#fff}
+main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
+.upd{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:4px 0 14px;white-space:nowrap}.upd span:last-child{overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;background:#3ddc84;flex:none}.dot.off{background:var(--grey)}
+.lead{font-size:17px;font-weight:600;margin:0 0 14px;line-height:1.35}
+h2{font-size:17px;margin:26px 0 4px}
+.sub{font-size:13.5px;color:var(--mut);margin:0 0 10px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:600px){.kpis.k4{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--bg2);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.acc{background:color-mix(in srgb,var(--acc) 13%,var(--bg))}.kpi.acc b{color:var(--acc)}
+.kpi.bad b{color:var(--bad)}
+.sb{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center;margin:8px 0}
+.sb>span{font-weight:600}
+.track{display:flex;height:32px;border-radius:6px;overflow:hidden;font-size:13px;font-weight:600}
+.track i{display:flex;align-items:center;font-style:normal;padding:0 8px;white-space:nowrap;color:light-dark(#14181d,#fff)}
+.track .c{background:var(--okf)}.track .s{background:var(--badf);justify-content:flex-end;flex:1}.track .m{background:light-dark(#f6d77a,#8a6d1f);justify-content:center}
+.sb.op{grid-template-columns:96px 1fr}.sb.op>span{display:flex;align-items:center;gap:6px;white-space:nowrap}.sb.op .on{display:flex;flex-direction:column;line-height:1.15}.sb.op small{font-weight:400;color:var(--mut);font-size:11px}.od{width:9px;height:9px;border-radius:50%;flex:none}
+.hb{display:grid;grid-template-columns:128px 1fr;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.hb .bar{display:flex;align-items:center;gap:6px}.hb .bar i{display:block;height:26px;border-radius:4px;background:var(--grey);min-width:2px}
+.hb .bar i.u{background:var(--badf)}.hb .bar b{font-variant-numeric:tabular-nums}
+.prog{height:14px;background:var(--bg2);border-radius:7px;overflow:hidden;margin:6px 0 2px}.prog i{display:block;height:100%;background:var(--ok);min-width:3px}
+.chart{width:100%;height:auto;display:block;margin:6px 0 2px}
+.chart text{font-size:11px;fill:var(--mut)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tap{cursor:pointer;border-radius:8px;-webkit-tap-highlight-color:transparent}.tap:hover{background:var(--bg2)}
+.tap .chev{font-size:12px;color:var(--mut);margin-left:6px}
+.rk{background:var(--bg2);border-radius:10px;padding:8px 10px;margin:4px 0 10px;font-size:14px}
+.rk h3{font-size:13.5px;margin:2px 0 6px;color:var(--mut);font-weight:600}
+.rk ol{margin:0;padding:0;list-style:none;counter-reset:r}
+.rk li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:center;padding:4px 0;border-top:1px solid var(--line);counter-increment:r}
+.rk li:first-child{border-top:0}.rk li::before{content:counter(r);color:var(--mut);font-size:12.5px}
+.rk li b{font-variant-numeric:tabular-nums}.rk li small{color:var(--mut);font-size:12px;margin-left:4px}
+.note{font-size:13.5px;color:var(--mut);background:var(--bg2);border-radius:12px;padding:12px 14px;margin-top:26px}
+.note ul{margin:6px 0;padding-left:18px}
+.vacio{color:var(--mut);font-size:14px;padding:10px 0}
+.err{background:#fde8ea;color:#7a1020;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.btns{display:flex;gap:8px;margin-top:16px}.btns a,.btns button{flex:1;text-align:center;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:11px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
+.btns .p{background:var(--acc);color:#fff;border-color:var(--acc)}
+footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24px}footer a{color:inherit}
+
+.tb{width:100%;border-collapse:collapse;font-size:13.5px}.tb td{padding:5px 0;border-top:1px solid var(--line)}.tb td:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Panel técnico · Mapa de emergencia</h1>
+  <p>Uso del sitio y datos técnicos · <a href="informe.html">Informe en vivo</a></p>
+</header>
+<main>
+  <div class="upd"><span class="dot off" id="dot"></span><span id="upd">Cargando…</span></div>
+  <div class="err" id="err" hidden></div>
+  <div id="app"></div>
+</main>
+<script src="config.js"></script>
+<script>
+(() => {
+  const C = window.CONFIG || {};
+  const $ = (s) => document.querySelector(s);
+  const nf = (v) => (v == null ? "–" : Number(v).toLocaleString("es-PY"));
+  const pf = (v, d = 1) => (v == null ? "–" : Number(v).toLocaleString("es-PY", { minimumFractionDigits: d, maximumFractionDigits: d }) + "%");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const hp = (h) => { const m = /(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(h || ""); return m ? { d: m[3] + "/" + m[2], h: +m[4], mi: m[5], k: m[0] } : null; };
+  const hlab = (h) => { const p = hp(h); return p ? `${p.d} ${p.h}:${p.mi}` : ""; };
+  /* ---------- gráfico de series por hora (SVG) ---------- */
+  // series: [{vals:[...], color, fill?:bool, bars?:bool}] sobre las mismas horas
+  function chart(horas, series, o = {}) {
+    if (horas.length < 2) return '<div class="vacio">Todavía no hay suficientes horas para graficar.</div>';
+    const all = series.flatMap((s) => s.vals).filter((v) => v != null);
+    const ymax = o.ymax || Math.max(1, ...all) * 1.1;
+    // margen izquierdo según el número más largo del eje (ej. "12.000%")
+    const ylab = nf(Math.round(ymax)) + (o.unit || "");
+    const W = 420, H = o.h || 170, L = Math.max(30, 12 + ylab.length * 6.6), R = 8, T = 10, B = 26, n = horas.length;
+    const x = (i) => L + (n === 1 ? 0 : (i / (n - 1)) * (W - L - R));
+    const y = (v) => T + (1 - v / ymax) * (H - T - B);
+    const nice = (m) => { const e = Math.pow(10, Math.floor(Math.log10(m))); const f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+    const step = o.ymax === 100 ? 25 : nice(ymax / 4);
+    let g = "";
+    for (let v = 0; v <= ymax + 1e-9; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${nf(Math.round(v))}${o.unit || ""}</text>`;
+    // marcas de día (medianoche) y etiquetas espaciadas
+    const every = Math.max(1, Math.ceil(n / 6));
+    horas.forEach((h, i) => {
+      const p = hp(h); if (!p) return;
+      if (p.h === 0 && i > 0) g += `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="var(--grey)" stroke-dasharray="2 3"/>`;
+      if (i % every === 0) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.h === 0 || i === 0 ? p.d + " " : ""}${p.h}h</text>`;
+    });
+    for (const s of series) {
+      if (s.bars) {
+        const bw = Math.max(1.5, ((W - L - R) / n) * 0.7);
+        s.vals.forEach((v, i) => { if (v) g += `<rect x="${x(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${H - B - y(v)}" fill="${s.color}" rx="1"><title>${esc(hlab(horas[i]))}: ${nf(v)}${o.unit || ""}</title></rect>`; });
+        continue;
+      }
+      const pts = s.vals.map((v, i) => (v == null ? null : [x(i), y(v)])).filter(Boolean);
+      if (!pts.length) continue;
+      const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+      if (s.fill) g += `<path d="${d}L${pts.at(-1)[0]} ${H - B}L${pts[0][0]} ${H - B}Z" fill="${s.color}" opacity=".12"/>`;
+      g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round"/>`;
+      const last = pts.at(-1), lv = s.vals.filter((v) => v != null).at(-1);
+      g += `<circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${s.color}"/>`;
+      if (s.label !== false) g += `<text x="${Math.min(last[0], W - R - 2)}" y="${last[1] - 8}" text-anchor="end" style="fill:${s.color};font-weight:700;font-size:12px;paint-order:stroke;stroke:var(--bg);stroke-width:4px">${nf(lv)}${o.unit || ""}</text>`;
+    }
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "")}">${g}</svg>`;
+  }
+
+  // completa horas vacías para que el eje sea continuo
+  function horasCompletas(lista) {
+    if (!lista.length) return [];
+    const a = hp(lista[0].h), b = hp(lista.at(-1).h); if (!a || !b) return lista.map((r) => r.h);
+    const t0 = Date.parse(lista[0].h + ":00Z"), t1 = Date.parse(lista.at(-1).h + ":00Z"), out = [];
+    for (let t = t0; t <= t1; t += 3600e3) out.push(new Date(t).toISOString().slice(0, 13) + ":00");
+    return out;
+  }
+
+
+  const kpi = (v, t, cls = "") => `<div class="kpi ${cls}"><b>${v}</b><span>${t}</span></div>`;
+  function render(D) {
+    const U = D.uso || {}, T = D.tecnico || {}, A = D.arboles || {};
+    let h = "";
+    h += `<h2 style="margin-top:6px">Ahora</h2><div class="kpis k4">${kpi(nf(U.ahora), "personas conectadas", "acc")}${kpi(nf(U.pico && U.pico.n), "pico en simultáneo" + (U.pico ? " · " + hlab(U.pico.t) : ""))}${kpi(nf(U.p24), "personas en 24 h")}${kpi(nf(D.stats && D.stats.ultima_hora), "reportes en la última hora")}</div>`;
+    const US = U.serie || [], uh = horasCompletas(US), ub = Object.fromEntries(US.map((r) => [r.h, r.p]));
+    h += `<p class="sub" style="margin-top:12px">Personas conectadas al mismo tiempo (pico de cada hora)</p>` + chart(uh, [{ vals: uh.map((x) => ub[x] ?? 0), color: "var(--acc)", fill: true }], { aria: "Personas en simultáneo por hora" });
+
+    const conv = U.personas ? Math.round((U.reportaron / U.personas) * 100) : null;
+    h += `<h2>Visitas</h2><p class="sub">Desde ${hlab(String(U.desde || "").slice(0, 16))} · personas = navegadores distintos</p>`;
+    h += `<div class="kpis k4">${kpi(nf(U.personas), "personas entraron")}${kpi(nf(U.nuevas), "primera vez")}${kpi(nf(U.volvieron), "volvieron a entrar")}${kpi(conv == null ? "–" : conv + "%", "también reportaron")}</div>`;
+    h += `<p class="sub" style="margin-top:10px">${nf(U.visitas)} visitas · ${nf(U.otro_dia)} volvieron otro día.</p>`;
+
+    const S = D.serie || [], horas = horasCompletas(S), byH = Object.fromEntries(S.map((r) => [r.h, r]));
+    h += `<h2>Reportes</h2><div class="kpis k4">${kpi(nf(D.vecinos), "vecinos")}${kpi(nf(T.act_total), "actualizaciones")}${kpi(nf(T.act_igual), "«sigo igual»")}${kpi(nf(T.act_cambio), "cambios reales")}</div>`;
+    h += `<p class="sub" style="margin-top:10px">${nf(T.act_arbol)} actualizaciones fueron solo la respuesta del árbol · ${nf(T.sin_barrio)} vecinos sin barrio guardado en la base (de fuera de Encarnación, de antes del Encarnación).</p>`;
+    h += `<p class="sub" style="margin-top:12px">Reportes por hora${D.pico_hora ? ` · pico: ${nf(D.pico_hora.n)} a las ${hlab(D.pico_hora.h)}` : ""}</p>` + chart(horas, [{ vals: horas.map((x) => (byH[x] ? byH[x].n : 0)), color: "var(--grey)", bars: true }], { aria: "Reportes por hora" });
+
+    h += `<h2>Árboles</h2><table class="tb"><tr><td>Puntos confirmados (2 o más vecinos)</td><td>${nf(A.confirmados)}</td></tr><tr><td>… urgentes</td><td>${nf(A.conf_urg)}</td></tr><tr><td>Reportes vigentes sin depurar</td><td>${nf(A.vigentes)}</td></tr><tr><td>Zonas de ~100 m con algún reporte</td><td>${nf(A.cuadras)}</td></tr><tr><td>Marcados como levantados</td><td>${nf(A.levantados)}</td></tr><tr><td>Fotos subidas</td><td>${nf(A.fotos)}</td></tr></table>`;
+
+    h += `<h2>Base de datos</h2><table class="tb"><tr><td>Tamaño total</td><td>${esc(T.db_tamano || "–")}</td></tr><tr><td>Conexiones abiertas</td><td>${nf(T.conexiones)}</td></tr><tr><td>Reloj interno (24 h): OK / con error</td><td>${nf(T.cron_ok)} / <b style="color:${T.cron_error ? "var(--bad)" : "inherit"}">${nf(T.cron_error)}</b></td></tr>${(T.tablas || []).map((t) => `<tr><td>${esc(t.t)} · ${nf(t.filas)} filas</td><td>${esc(t.tam)}</td></tr>`).join("")}</table>`;
+    $("#app").innerHTML = h;
+  }
+
+  let actualizado = null;
+  async function cargar() {
+    if (!C.SUPABASE_URL) { $("#upd").textContent = "Sin conexión a la base (modo prueba)."; return; }
+    try {
+      const r = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/panel", { method: "POST",
+        headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const D = await r.json();
+      $("#err").hidden = true; render(D); $("#dot").classList.remove("off");
+      actualizado = D.actualizado ? new Date(D.actualizado) : new Date(); reloj();
+    } catch (e) { console.error(e); $("#err").hidden = false; $("#err").textContent = "No se pudo cargar. Reintento en un minuto."; setTimeout(cargar, 60000); }
+  }
+  function reloj() { if (!actualizado) return; const m = Math.max(0, Math.round((Date.now() - actualizado) / 60000)); $("#upd").textContent = `Datos de ${m < 1 ? "recién" : "hace " + m + " min"} · se actualiza solo`; }
+  setInterval(reloj, 30000);
+  setInterval(() => { if (document.visibilityState === "visible") cargar(); }, 5 * 60000);
+  cargar();
+})();
+</script>
+</body>
+</html>

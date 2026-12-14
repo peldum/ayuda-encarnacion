@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("sb_tema");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="author" content="Guido Boselli">
+<meta name="format-detection" content="telephone=no, address=no, email=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14181d">
+<title>Mapa de ayuda · Inundaciones en Encarnación y Cambyretá</title>
+<meta name="description" content="Mapa colaborativo en tiempo real: reportá si tenés luz, agua y señal en tu barrio de Encarnación y alrededores. Iniciativa ciudadana con datos abiertos.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mapa de emergencia">
+<meta property="og:url" content="https://ayudaencarnacion.org/">
+<meta property="og:title" content="Mapa de ayuda · Inundaciones en Encarnación y Cambyretá">
+<meta property="og:description" content="Reportá cómo está tu barrio (agua, luz, señal) y encontrá ollas, refugios y teléfonos de emergencia. Iniciativa ciudadana y gratis. #AyudaEncarnacion">
+<meta property="og:image" content="https://ayudaencarnacion.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mapa de ayuda de Encarnación y Cambyretá: ayudaencarnacion.org">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ayudaencarnacion.org/og.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+/* VOICE: emergency utility, calm and legible, one hand on a phone
+   IDEA: traffic-light status board laid over the city's barrios
+   PICTURE: the map itself, barrios filled green / amber / red
+   COLOUR: near-black chrome, white sheets, semáforo colors carry meaning
+   LAYOUT: map full screen, filter row on top, two big buttons at the bottom, sheets slide up */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#171b20);--bg2:light-dark(#f2f4f6,#20252c);--ink:light-dark(#14181d,#eef1f4);
+  --mut:light-dark(#5b6570,#a3adb8);--line:light-dark(#dde2e7,#323a43);--bar:#14181d;
+  --ok:#1f9d55;--mid:#f0b400;--bad:#d7263d;--nd:#9aa3ad;--acc:#2563eb;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:fixed;z-index:1000;top:0;left:0;right:0;background:var(--bar);color:#fff;padding:calc(8px + var(--safe-t)) 14px 8px}
+.top{display:flex;align-items:center;gap:10px}.tl{flex:1}
+.top h1{margin:0;font-size:17px;line-height:1.2;font-weight:700}
+.info{margin-left:-6px}.clock{text-align:right;line-height:1.1;flex:none}.clock b{display:block;font-size:18px;color:#ffb3bd;font-variant-numeric:tabular-nums}.clock span{font-size:11px;color:#c9d1d9}
+.info .ti{font-size:19px;line-height:22px;height:22px}.info{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;color:#fff;font-size:11px;min-width:44px;min-height:44px;justify-content:center}
+@media(max-width:430px){.city{display:none}.top{gap:6px;padding-inline:12px}.top h1{font-size:16px;white-space:nowrap}.info{min-width:40px}.info span{font-size:10.5px}}@media(max-width:360px){.top h1{font-size:15px}.clock span{display:none}}
+.live{display:flex;align-items:center;gap:6px;font-size:13px;color:#c9d1d9;margin-top:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--nd);flex:none}
+.dot.on{background:#3ddc84;box-shadow:0 0 0 0 #3ddc8488;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 7px #3ddc8400}100%{box-shadow:0 0 0 0 #3ddc8400}}
+.aviso{background:#fde8ea;color:#7a1020;font-size:13.5px;line-height:1.4;padding:8px 14px;border-bottom:1px solid #f5c2c9}
+.aviso.man{background:#e8f0fe;color:#123a7a;border-bottom-color:#c3d4f7}
+#pinGps{margin:6px 0 12px;font-size:14px;line-height:1.35;opacity:.9}
+#pinGps[hidden]{display:none}
+#pinGps button{display:block;margin-top:8px;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid currentColor;background:none;color:inherit;font:inherit;font-weight:650;cursor:pointer}
+.cinta{display:flex;align-items:center;gap:8px;background:#fde8e8;color:#5c0f0f;border-bottom:1px solid #b42318;padding:4px 8px;font-size:15px;font-weight:600}
+.cinta[hidden]{display:none}
+.cinta button{flex:0 0 auto;min-height:36px;padding:4px 12px;border:1px solid #5c0f0f;border-radius:8px;background:#fff;color:#5c0f0f;font:inherit;font-size:14px;cursor:pointer}
+.cinta .cv{flex:1 1 auto;overflow:hidden;white-space:nowrap}
+.cinta .ct{display:inline-block;animation:cinta var(--cinta-dur,40s) linear infinite}
+.cinta .ct span span{margin-right:48px}
+.cinta .ct .urg{color:#b42318}
+.cinta.pausa .cv{overflow-x:auto;white-space:normal}
+.cinta.pausa .ct{animation:none;padding-left:0;display:block}
+.cinta.pausa .ct span span{display:block;margin:2px 0}
+@keyframes cinta{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.cinta.pausa .g2{display:none}
+@media (prefers-reduced-motion:reduce){.cinta .cv{white-space:normal}.cinta .ct{padding-left:0;display:block}.cinta .ct span{display:block;margin:2px 0}.cinta .g2,.cinta button{display:none}}
+.demo{display:none;background:#fff4cc;color:#4a3800;font-size:13px;padding:5px 10px;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+.demo.show{display:flex}.demo>*{flex:none}
+.demo button{background:none;border:1px solid #8a6d00;border-radius:6px;padding:3px 8px;font-size:13px;color:#4a3800}
+.filters{padding:7px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.frow{display:flex;gap:6px;align-items:center}.frow+.frow{margin-top:6px}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 13px;font-size:14px;min-height:36px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.sm{padding:5px 11px;min-height:32px;font-size:13px}
+.capa{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--line);background:var(--bg);color:var(--mut,#667);border-radius:10px;padding:6px 4px;font-size:13.5px;min-height:38px;white-space:nowrap}
+.capa svg{flex:none;opacity:.55}
+.atipo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.atipo button{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:15px;font-weight:600;text-align:left;padding:8px 10px;line-height:1.2;cursor:pointer}
+.atipo button[aria-pressed=true]{border-color:var(--acc,#2563eb);background:color-mix(in srgb,var(--acc,#2563eb) 14%,var(--bg));box-shadow:inset 0 0 0 1px var(--acc,#2563eb)}
+.acable{margin:0 0 12px;padding:12px;border-radius:12px;background:#d7263d;color:#fff;font-weight:700;font-size:16px;line-height:1.35}.acable[hidden]{display:none}
+.acable a{display:block;margin-top:8px;padding:10px;border-radius:10px;background:#fff;color:#b3122a;text-align:center;text-decoration:none;font-weight:800}
+.arb-m .pel-i{font-size:16px;line-height:1}
+#openReport .rb{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;text-align:left}#openReport .rb b{font-size:16px}#openReport .rb small{font-size:12px;font-weight:500;opacity:.9}
+#inuFotoBox{margin-top:12px}#inuFotoBox[hidden],#inuFotoPrev[hidden]{display:none}#inuFotoPrev{margin-top:8px}#inuFotoPrev img{display:block;max-width:100%;max-height:180px;border-radius:10px;margin-bottom:6px}
+.pp .agf-h{margin:8px 0 4px;font-size:13px;font-weight:650}.pp .agf{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.pp .agf a{display:block}.pp .agf img{display:block;width:100%;height:64px;object-fit:cover;border-radius:8px}
+.shtxt{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:14px;line-height:1.4;white-space:pre-line}
+.shbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.shb{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;border:0;background:var(--c);color:#fff;font:inherit;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer;text-align:center;padding:0 8px}
+.shb[hidden]{display:none}.shnota{margin:10px 0 0;font-size:13.5px;color:var(--mut)}
+#ayChip{white-space:normal;line-height:1.1;text-align:left;flex-grow:1.35;font-size:13px}
+.capa[aria-pressed=true]{border-color:var(--acc,#2563eb);background:color-mix(in srgb,var(--acc,#2563eb) 12%,var(--bg));color:var(--acc,#2563eb);font-weight:600}
+.capa[aria-pressed=true] svg{opacity:1}
+.seg{flex:1;display:flex;background:var(--bg2,#eef0f3);border-radius:10px;padding:3px;min-width:0}
+.seg button{flex:1 1 auto;min-width:0;border:0;background:none;border-radius:8px;font-size:14px;min-height:34px;color:var(--ink);padding:0 2px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.filters select{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 8px;font-size:14px;min-height:40px}
+#ops{display:none;overflow-x:auto;scrollbar-width:none}#ops.show{display:flex}#ops::-webkit-scrollbar{display:none}
+</style>
+<header class="top" id="top">
+  <div class="tl"><h1>Mapa de ayuda <span class="city">· Encarnación y Cambyretá</span></h1>
+  <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Cargando…</span></div></div>
+  <div class="clock" id="clock" hidden><b id="clockH"></b><span>de corte</span></div>
+  <button class="info" id="temaBtn" aria-label="Cambiar a modo claro"><span class="ti" aria-hidden="true">☀️</span><span class="tl">Claro</span></button>
+  <button class="info" id="openInfo" aria-label="Teléfonos útiles y de emergencia"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.1 6.1l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Teléfonos</span></button>
+  <button class="info" id="shareTop" aria-label="Compartir el mapa"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="16" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="11" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.3 9.8l5.4-3.2M8.3 12.2l5.4 3.2" stroke="currentColor" stroke-width="2"/></svg><span>Compartir</span></button>
+</header>
+<div id="chrome" style="position:fixed;z-index:999;left:0;right:0">
+  <div class="aviso" id="avisoDb" hidden role="status"><b>Mucha demanda:</b> estamos ampliando el mapa y en unos minutos vuelve a mostrar datos. Si reportás ahora, tu reporte se guarda y se envía solo.</div>
+  <div class="aviso man" id="avisoMan" hidden role="status"></div>
+  <div class="demo" id="demo"><b>Prueba:</b> <span>datos solo en este equipo</span>
+    <button id="demoSeed">Datos de ejemplo</button><button id="demoClear">Borrar</button></div>
+  <div class="cinta" id="cinta" hidden role="region" aria-label="Avisos"><button id="cintaBtn" aria-pressed="false">Pausar</button><div class="cv"><div class="ct" id="cintaTxt"></div></div></div>
+  <nav class="filters" aria-label="Qué mostrar">
+    <div class="frow capas" role="group" aria-label="Capas del mapa">
+      <button class="capa" id="barBtn" aria-pressed="true">Barrios</button>
+      <button class="capa" id="ptsBtn" aria-pressed="false">Reportes</button>
+    </div>
+    <div class="frow arbbar" id="arbBar" hidden role="group" aria-label="Árboles"></div>
+    <div class="frow">
+      <div class="seg" role="group" aria-label="Qué medir">
+        <button data-mode="general" aria-pressed="true">General</button>
+        <button data-mode="inundacion" aria-pressed="false">Inundación</button>
+        <button data-mode="luz" aria-pressed="false">Luz</button>
+        <button data-mode="agua" aria-pressed="false">Agua</button>
+        <button data-mode="senal" aria-pressed="false">Señal</button>
+      </div>
+      <select id="win" aria-label="Período">
+        <option value="0.5">30 min</option><option value="1">1 h</option><option value="2" selected>2 h</option><option value="3">3 h</option><option value="6">6 h</option>
+        <option value="12">12 h</option><option value="24">24 h</option>
+      </select>
+    </div>
+    <div class="frow" id="ops"></div>
+  </nav>
+</div>
+
+<style>
+#map{position:fixed;inset:0;z-index:1;background:var(--bg2)}
+.leaflet-container{font:inherit}
+.leaflet-bottom{bottom:calc(74px + var(--safe-b))}.leaflet-control-attribution{font-size:11px;border-radius:6px 0 0 6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+:root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+.blabel{background:none;border:0;box-shadow:none;color:#1b1f24;font-weight:650;font-size:12px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;padding:0;display:none;white-space:nowrap}
+.blabel::before{display:none}.showlabels .blabel{display:block}
+.clabel{background:rgba(255,255,255,.82);border:0;box-shadow:0 1px 3px rgba(0,0,0,.18);border-radius:6px;color:#1b1f24;font-weight:700;font-size:11.5px;padding:2px 6px;white-space:nowrap;pointer-events:none}.clabel::before{display:none}
+.legend.hide{display:none}.legend{position:fixed;z-index:900;left:10px;max-width:calc(100vw - 72px);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:11.5px;line-height:1.4;box-shadow:0 2px 8px #0002}.legend .l1{display:flex;flex-wrap:wrap;gap:1px 8px;align-items:center}.legend .l1+.l1{margin-top:3px}.legend .l1 span{white-space:nowrap}.legend .l1 b{font-weight:650;margin-right:-1px}.legend .l2{color:var(--mut);font-size:11px;margin-top:1px;display:flex;flex-wrap:wrap;gap:0 9px}.legend .l2>span{white-space:nowrap}.legend .fr{display:inline-flex;margin-right:5px;vertical-align:-1px}.legend .fr i{margin-right:1px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.legend b{display:block;font-size:12px}
+.envio{position:fixed;left:10px;right:10px;bottom:84px;z-index:950;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;box-shadow:0 2px 10px #0003;display:flex;gap:8px;align-items:center}.envio[hidden]{display:none}.envio span{flex:1}.envio.rej{border-color:var(--bad)}.envio button{min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:inherit;font-weight:600;padding:0 10px}.envio .x{background:none;border:0;font-size:20px;padding:0 4px;min-width:36px}
+
+.legend.full{max-width:none;padding:7px 10px;font-size:12px;line-height:1.6}.legend.full i{width:11px;height:11px;margin-right:6px}.legend.full b{display:block;font-size:12px;font-weight:700}.legend.full .frl{margin-top:4px;white-space:nowrap}.legend.full .frl span{display:inline-flex;margin-right:6px}.legend.full .frl i{margin-right:1px;border-radius:2px}.legend.full .frs{display:block;color:var(--mut);font-size:11px;line-height:1.3}
+.legend i.ar{border-radius:50%;background:#fff;border:2.5px solid;width:12px;height:12px;box-sizing:border-box}
+.pin{position:fixed;z-index:950;left:50%;top:50%;transform:translate(-50%,-100%);display:none;pointer-events:none}
+.pin.show{display:block}
+.pinbar{position:fixed;z-index:960;left:10px;right:10px;bottom:calc(12px + var(--safe-b));display:none;background:var(--bg);border-radius:14px;padding:12px;box-shadow:0 6px 24px #0004}
+.pinbar.show{display:block}
+.pinbar p{margin:0 0 10px;font-size:15px}
+.pinbar .row{display:flex;gap:8px}
+.leaflet-popup-content{margin:12px 14px;font-size:14px;line-height:1.45;min-width:210px}
+.pp h3{margin:0 0 2px;font-size:16px}
+.pp .hor{margin-top:6px;font-size:13.5px}.pp .hor b{font-weight:650}
+.pp .pfoto{display:block;margin:8px 0 2px}.pp .pfoto img{display:block;width:100%;max-height:110px;object-fit:cover;border-radius:10px}
+#ptFotoPrev{margin-top:8px}#ptFotoPrev[hidden]{display:none}#ptFotoPrev img{display:block;max-width:100%;max-height:180px;border-radius:10px;margin-bottom:6px}
+.ptfn{display:block;margin-top:6px;color:var(--mut);font-size:13px}
+.pp .m{color:var(--mut);font-size:12.5px;margin-bottom:8px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}
+.pp .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.pp .ph h3{margin:0}
+.pp .est{flex:none;font-size:11.5px;font-weight:700;color:#fff;border-radius:999px;padding:2px 8px;margin-top:1px;white-space:nowrap}
+.pp .pts{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:2px 0 8px}
+.pp .pt{background:var(--bg2);border-radius:10px;padding:6px 4px;text-align:center;line-height:1.15}
+.pp .pt span{display:block;font-size:12px;color:var(--mut)}.pp .pt b{display:block;font-size:20px;margin:2px 0;font-variant-numeric:tabular-nums}.pp .pt small{display:block;font-size:10.5px;color:var(--mut)}
+.pp .ln{font-size:13px;margin:3px 0}.pp .mu{color:var(--mut)}
+.pp .mas{margin-top:6px;font-size:13px}.pp .mas summary{cursor:pointer;color:var(--acc);font-weight:600;padding:2px 0}.pp .mas table{margin-top:4px}
+.pp table{width:100%;border-collapse:collapse;font-size:13.5px}
+.pp td{padding:3px 0;border-top:1px solid var(--line)}
+.pp{overflow-wrap:break-word}
+.pp td{vertical-align:top}.pp td:first-child{padding-right:10px}
+.pp td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.pp .note{margin-top:8px;font-size:12.5px;color:#333;background:#f3f4f6;border-radius:6px;padding:6px 8px}
+</style>
+<div id="map" role="application" aria-label="Mapa de barrios del Encarnación"></div>
+<div class="legend" id="legend"></div>
+<svg class="pin" id="pin" width="38" height="50" viewBox="0 0 38 50" aria-hidden="true"><path d="M19 49C19 49 3 29 3 18a16 16 0 0 1 32 0c0 11-16 31-16 31z" fill="#2563eb" stroke="#fff" stroke-width="3"/><circle cx="19" cy="18" r="6" fill="#fff"/></svg>
+<div class="pinbar" id="pinbar">
+  <p id="pinTxt">Mové el mapa hasta que el pin quede sobre tu casa.</p>
+  <p id="pinGps" hidden><span id="pinGpsTxt"></span> <button type="button" id="pinGpsBtn">Probar GPS de nuevo</button></p>
+  <div class="row"><button class="btn ghost" id="pinCancel">Cancelar</button><button class="btn primary" id="pinOk">Confirmar ubicación</button></div>
+</div>
+
+<style>
+.dock{position:fixed;z-index:900;left:0;right:0;bottom:0;padding:10px 10px calc(10px + var(--safe-b));display:flex;gap:8px;background:linear-gradient(transparent,var(--bg) 35%)}
+.btn{border:0;border-radius:12px;min-height:50px;padding:0 16px;font-weight:650;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--acc);color:#fff;flex:1.5}
+.dock .btn{padding:0 10px;font-size:15px;gap:6px}
+@media(max-width:380px){.dock .btn svg{display:none}}
+.btn.ghost{background:var(--bg2);color:var(--ink);border:1px solid var(--line);flex:1}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{flex:none}
+.scrim{position:fixed;inset:0;z-index:1100;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:fixed;z-index:1200;left:0;right:0;bottom:0;max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-radius:18px 18px 0 0;padding:6px 16px calc(18px + var(--safe-b));transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -8px 30px #0003}
+.sheet.show{transform:none}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 8px}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-6px;background:var(--bg);padding:4px 0 8px;z-index:2}
+.sh h2{margin:0;font-size:20px}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg2);font-size:22px;line-height:1;flex:none}
+@media (min-width:900px){
+  .sheet{left:auto;right:12px;bottom:12px;top:auto;width:400px;border-radius:16px;max-height:calc(100vh - 150px)}
+  .dock{left:auto;right:12px;width:400px;background:none}
+}
+</style>
+<div class="envio" id="envio" role="status" hidden></div>
+<div class="dock">
+  <button class="btn ghost" id="openList"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Resumen</button>
+  <button class="btn ghost" id="openAyuda"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-7-4.3-7-9.2A3.8 3.8 0 0 1 10 5.6a3.8 3.8 0 0 1 7 2.2C17 12.7 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Ollas y refugios</button>
+  <button class="btn primary" id="openReport"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="8" r="2.2" fill="currentColor"/></svg><span class="rb"><b id="repTxt">Reportar</b><small id="repSub">cómo está tu casa</small></span></button>
+</div>
+<div class="nudge" id="nudge" role="status" aria-live="polite">
+  <button class="nx" id="nudgeX" aria-label="Cerrar aviso">×</button>
+  <p id="nudgeTxt"></p>
+  <div class="nb"><button class="btn primary" id="nudgeYes"></button><button class="btn ghost" id="nudgeNo"></button></div>
+  <div class="nm" id="nudgeMsg"></div>
+</div>
+<style>
+.nudge{position:fixed;z-index:1050;left:10px;right:10px;bottom:calc(76px + var(--safe-b));background:var(--bg);border-radius:16px;padding:14px 14px 12px;box-shadow:0 8px 28px #0005;border:1px solid var(--line);transform:translateY(140%);opacity:0;transition:transform .3s ease,opacity .3s;pointer-events:none}
+.nudge.show{transform:none;opacity:1;pointer-events:auto}
+.nudge p{margin:0 34px 10px 0;font-size:16px;font-weight:600;line-height:1.35}
+.nb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nb .btn{min-height:46px;font-size:15px}
+.nx{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;background:none;font-size:22px;color:var(--mut)}
+.nm{font-size:13.5px;color:var(--mut);margin-top:6px;min-height:0}
+@media (min-width:900px){.nudge{left:auto;right:12px;width:400px}}
+</style>
+<div class="scrim" id="scrim"></div>
+
+<style>
+.loc{display:flex;align-items:center;gap:10px;background:var(--bg2);border-radius:12px;padding:12px;margin-bottom:6px}
+.loc .t{flex:1;font-size:15px}
+.loc .t small{display:block;color:var(--mut);font-size:13px}
+.locbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.q{margin:16px 0 0}
+.q>span{display:block;font-weight:650;margin-bottom:7px}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.yn button,.opsel button{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:16px}
+.y3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.yn button{padding:0 4px}
+.yn button[aria-pressed=true][data-v="1"]:is(.y3 *){border-color:var(--mid);background:color-mix(in srgb,var(--mid) 18%,var(--bg))}
+.yn button[aria-pressed=true][data-v="2"],.yn:not(.y3) button[aria-pressed=true][data-v="1"]{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}
+.yn button[aria-pressed=true][data-v="0"]{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--bg))}
+.opsel{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px;margin-top:8px}
+.opsel button{min-height:44px;font-size:15px}
+.opsel button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+#opsel button[aria-pressed=true]{border-color:var(--opc);background:color-mix(in srgb,var(--opc) 14%,var(--bg))}
+.od{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;flex:none}
+textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font-size:16px;resize:vertical}
+.cnt{font-size:12px;color:var(--mut);text-align:right}
+.desde{margin-top:10px}.dl2{font-size:14px;color:var(--mut)}
+#desdeSel{grid-template-columns:1fr}#desdeSel button{font-size:15px}
+.quick{background:var(--bg2);border-radius:14px;padding:12px;margin-bottom:14px}
+.quick h3{margin:0 0 2px;font-size:16px}.quick p{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.qg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qg button{min-height:52px;border-radius:12px;border:0;font-weight:650;font-size:15px;color:#fff;line-height:1.15;padding:4px 8px}
+.qg .good{background:var(--ok)}.qg .badb{background:var(--bad)}.qg .same{background:var(--ink);color:var(--bg);grid-column:1/-1}
+.qmsg{font-size:13.5px;margin-top:8px;min-height:18px}
+.or{font-size:13px;color:var(--mut);text-align:center;margin:4px 0 10px}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin:10px 0 4px}
+.send{width:100%;margin-top:4px}
+.prev{font-size:13px;color:var(--mut);margin:0 0 6px}
+.done{text-align:center;padding:14px 4px 4px}
+.done h3{margin:8px 0 4px;font-size:20px}
+.done p{color:var(--mut);margin:0 0 16px}
+.wa{background:#1fa855;color:#fff;width:100%;text-decoration:none}
+.anon{margin:10px 4px 8px;font-size:12.5px;line-height:1.45;color:var(--mut);text-align:left}.anon summary{cursor:pointer;list-style:none;padding:4px 0}.anon summary::-webkit-details-marker{display:none}.anon summary u{text-underline-offset:2px}.done .anon p,.quick .anon p{margin:6px 0 0;font-size:12.5px;color:var(--mut)}.qmine{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.privacy{font-size:12.5px;color:var(--mut);margin:12px 0 0}.privacy a{color:var(--acc)}.privacy b{color:var(--ink)}
+</style>
+<section class="sheet" id="sheetReport" aria-labelledby="hReport" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hReport">¿Cómo está tu casa?</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="rtabs" id="rtabs" role="group" aria-label="Qué reportar"><button data-rt="casa" aria-pressed="true">Mi casa<small>inundación, luz, agua y señal</small></button><button data-rt="arb" aria-pressed="false">Peligro en la calle<small>marcá todo lo que veas</small></button></div>
+  <div id="tabCasa">
+  <div class="quick" id="quick" hidden>
+    <h3>Actualización rápida</h3>
+    <p id="quickTxt"></p>
+    <div class="qg" id="qg"></div>
+    <div class="qmsg" id="qmsg" role="status"></div>
+    <div class="qmine" id="qMine"></div>
+  </div>
+  <div id="formWrap">
+    <p class="or" id="orTxt" hidden>o cambiá todo tu reporte:</p>
+    <p class="prev" id="prev"></p>
+    <div class="loc" id="locBox"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <div class="t" id="locTxt">¿Dónde estás?<small>Necesitamos tu ubicación aproximada (se redondea a ~100 m)</small></div></div>
+    <div class="locbtns">
+      <button class="btn ghost" id="gpsBtn">Usar mi GPS</button>
+      <button class="btn ghost" id="pickBtn">Marcar en el mapa</button>
+    </div>
+    <div class="q"><span>¿Hay agua de la inundación donde estás?</span><div class="yn y3" data-q="inu"><button data-v="0" aria-pressed="false">No hay</button><button data-v="1" aria-pressed="false">En la calle</button><button data-v="2" aria-pressed="false">Entró a mi casa</button></div>
+      <p id="inuAviso" hidden style="margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#d7263d;color:#fff;font-weight:600;font-size:15px">Si corrés peligro, salí a un lugar alto y llamá ya al <a href="tel:911" style="color:#fff">911</a> o a Bomberos al <a href="tel:132" style="color:#fff">132</a>. Este mapa no avisa a ninguna autoridad.</p>
+      <div id="inuFotoBox" hidden><label class="btn ghost fotob"><input type="file" id="inuFotoIn" accept="image/*" hidden><span id="inuFotoLbl">📷 Agregar foto del agua (opcional)</span></label>
+        <div id="inuFotoPrev" hidden><img id="inuFotoImg" alt="Vista previa de la foto"><button type="button" class="lk" id="inuFotoDel">Quitar foto</button></div>
+        <small class="fotoh">Sacá la calle o el agua. Que no se vean caras, patentes ni el frente de tu casa. La foto se ve en tu barrio, sin tu dirección.</small></div></div>
+    <div class="q"><span>¿Tenés luz?</span><div class="yn" data-q="luz"><button data-v="1" aria-pressed="false">Sí, tengo</button><button data-v="0" aria-pressed="false">No tengo</button></div>
+      <div class="desde" id="desde" hidden><div class="dl2">¿Desde cuándo estás sin luz?</div><div class="opsel" id="desdeSel"></div></div></div>
+    <div class="q"><span>¿Tenés agua?</span><div class="yn" data-q="agua"><button data-v="1" aria-pressed="false">Sí, tengo</button><button data-v="0" aria-pressed="false">No tengo</button></div></div>
+    <div class="q"><span>¿Cómo está tu señal de celular?</span><div class="yn y3" data-q="nivel"><button data-v="2" aria-pressed="false">Buena</button><button data-v="1" aria-pressed="false">Va y viene</button><button data-v="0" aria-pressed="false">Sin señal</button></div>
+      <div style="font-size:14px;color:var(--mut);margin:10px 0 0">Tu operadora:</div><div class="opsel" id="opsel" role="group" aria-label="Operadora" style="margin-top:6px"></div></div>
+    <div class="q" id="qArbol"><span>¿Hay un árbol caído en tu cuadra?</span><div class="yn arb5" data-q="arbol"><button data-v="0" aria-pressed="false" class="neu full">No hay</button><button data-v="1" aria-pressed="false" class="neu">En la vereda<small>no corta el paso</small></button><button data-v="2" aria-pressed="false" class="neu">Ocupa un carril</button><button data-v="3" aria-pressed="false" class="neu">Corta todo el paso</button><button data-v="4" aria-pressed="false" class="neu">Sobre cables</button></div>
+      <div id="arbUbic" hidden><div class="dl2" style="margin-top:12px">¿Dónde está el árbol?</div><div class="opsel ub2"><button type="button" data-u="mia" aria-pressed="true">En mi cuadra</button><button type="button" data-u="otro" aria-pressed="false">En otro lugar</button></div><small class="fotoh" id="arbUbicTxt">Se ubica en tu cuadra.</small></div>
+      <div id="fotoBox" hidden><label class="btn ghost fotob"><input type="file" id="fotoIn" accept="image/*" hidden><span id="fotoLbl">Agregar foto del árbol (opcional)</span></label>
+        <div id="fotoPrev" hidden><img id="fotoImg" alt="Vista previa de la foto"><button type="button" class="lk" id="fotoDel">Quitar foto</button></div>
+        <small class="fotoh">Que no se vean personas ni patentes. La foto se publica junto al árbol en el mapa.</small></div></div>
+    <div class="q"><span>Comentario <small style="font-weight:400;color:var(--mut)">(opcional · no se publica, lo leen solo los organizadores)</small></span>
+      <textarea id="nota" maxlength="140" placeholder="Ej: cable caído en la esquina, cortaron el agua a las 8…"></textarea><div class="cnt"><span id="cnt">0</span>/140</div></div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn primary send" id="sendBtn">Enviar reporte</button>
+    <p class="privacy">Anónimo: no pedimos nombre ni teléfono y la ubicación se guarda aproximada. <a href="terminos.html" target="_blank" rel="noopener">Términos</a><br>Usá siempre el mismo navegador para actualizar (evitá el modo incógnito).<br><b>¿Emergencia? Llamá al 911.</b> Este mapa no avisa a ninguna autoridad.</p>
+  </div>
+  <div class="done" id="doneWrap" hidden>
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#1f9d55"/><path d="M17 29l7 7 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3>¡Gracias! Reporte enviado</h3>
+    <p>Si algo cambia, actualizá tu estado: así el mapa sigue al día.</p>
+    <div id="doneMine"></div>
+    <a class="btn ghost" id="waBtn" href="#" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-decoration:none">Pedir a vecinos que reporten o actualicen</a>
+    <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
+  </div>
+  </div>
+  <div id="tabArb" hidden>
+    <div id="arbForm">
+      <p class="acable" id="aCable" hidden role="alert">⚡ No te acerques ni lo toques. Llamá a la ANDE. <a href="tel:160">Llamar a la ANDE (160)</a></p>
+      <p class="arbint">Marcá cada peligro que veas, de a uno. Así las cuadrillas saben adónde ir primero.</p>
+      <div class="loc" id="aLocBox"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <div class="t" id="aLocTxt">¿Dónde está el árbol?<small>Parate cerca del árbol y usá el GPS, o marcalo en el mapa</small></div></div>
+      <div class="locbtns">
+        <button class="btn ghost" id="aGps">Usar mi GPS</button>
+        <button class="btn ghost" id="aPick">Marcar en el mapa</button>
+      </div>
+      <div class="q"><span>¿Qué viste?</span>
+        <div class="atipo" id="aTipo" role="group" aria-label="Qué viste">
+          <button type="button" data-t="arbol" aria-pressed="false">🌳 Árbol caído</button>
+          <button type="button" data-t="cable" aria-pressed="false">⚡ Cable caído</button>
+          <button type="button" data-t="desborde" aria-pressed="false">🌊 Arroyo o río desbordado</button>
+          <button type="button" data-t="inundada" aria-pressed="false">💧 Calle inundada</button>
+          <button type="button" data-t="pozo" aria-pressed="false">🕳️ Pozo o socavón</button>
+          <button type="button" data-t="otro" aria-pressed="false">⚠️ Otro</button>
+        </div></div>
+      <div class="q"><span>¿Cómo está ahora?</span>
+        <p class="sinc">Elegí lo que ves ahora, no lo peor que podría pasar: los urgentes van primero en la lista de las cuadrillas.</p>
+        <div class="aest" id="aEst" role="group" aria-label="Cómo está ahora">
+          <button type="button" data-n="4" class="c" aria-pressed="false"><b>⚡ Sobre cables</b><small>Apoyado en cables de luz o de teléfono. No te acerques ni lo toques.</small></button>
+          <button type="button" data-n="3" class="r" aria-pressed="false"><b>Corta el paso</b><small>Los autos no pueden pasar por esa calle.</small></button>
+          <button type="button" data-n="2" class="a" aria-pressed="false"><b>Ocupa un carril</b><small>Tapa parte de la calle, pero se puede pasar con cuidado.</small></button>
+          <button type="button" data-n="1" class="v" aria-pressed="false"><b>En la vereda o el paseo central</b><small>Ramas o tronco en la vereda o en el paseo central. La calle está libre.</small></button>
+          <button type="button" data-n="0" class="ok" aria-pressed="false"><b>✓ Ya está despejado</b><small>Lo levantaron y el lugar quedó libre, por ejemplo después del trabajo de una cuadrilla.</small></button>
+        </div>
+        <p class="aconf" id="aConf" hidden></p>
+      </div>
+      <div class="q"><span id="aFotoT">Foto <small style="font-weight:400;color:var(--mut)">(recomendada)</small></span>
+        <label class="btn ghost fotob"><input type="file" id="aFotoIn" accept="image/*" hidden><span id="aFotoLbl">Sacar o elegir foto</span></label>
+        <div id="aFotoPrev" hidden><img id="aFotoImg" alt="Vista previa de la foto"><button type="button" class="lk" id="aFotoDel">Quitar foto</button></div>
+        <small class="fotoh">Que no se vean personas ni patentes. La foto se publica junto al árbol en el mapa.</small></div>
+      <div class="err" id="aErr" role="alert"></div>
+      <button class="btn primary send" id="aSend">Marcar peligro</button>
+      <p class="privacy">Anónimo, como el resto del mapa. Podés marcar todos los peligros que veas.</p>
+    </div>
+    <div class="done" id="aDone" hidden><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#1f9d55"/><path d="M17 29l7 7 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h3 id="aDoneH">Peligro marcado</h3>
+      <p id="aDoneP"></p>
+      <button class="btn primary" id="aOtro" style="width:100%">Marcar otro peligro</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sheetRuta" aria-labelledby="hRuta" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hRuta">Lista de árboles</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <p class="rsub" id="rutaSub"></p>
+  <div class="ropts" id="rutaOrd" role="group" aria-label="Ordenar"><button data-ro="cerca" aria-pressed="true">Más cerca</button><button data-ro="rec" aria-pressed="false">Más recientes</button><button data-ro="urg" aria-pressed="false">Urgentes</button><button data-ro="barrio" aria-pressed="false">Barrio</button></div>
+  <div class="racc"><button class="btn primary" id="rutaGo">Abrir ruta en Google Maps</button><button class="btn ghost" id="rutaCsv">Descargar CSV</button></div>
+  <ul class="rlist" id="rutaList"></ul>
+</section>
+
+<style>
+.stats{display:block;margin:2px 0 8px}.stats .wide{display:flex;align-items:baseline;gap:8px;background:none;padding:0 2px}.stats .wide b{font-size:26px}.stats .wide span{font-size:14px;color:var(--mut)}
+.stat{background:var(--bg2);border-radius:12px;padding:10px}
+.stat b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--mut)}
+.search{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--bg);font-size:16px;margin-bottom:8px}
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}.opline{grid-column:1/-1;font-size:13px;color:var(--mut);text-align:center;margin-top:-2px}.opline span{white-space:nowrap}.opline b{color:var(--ink)}
+.buenas{background:light-dark(#e8f6ee,#163324);border:1px solid light-dark(#bfe5cd,#245a3c)}.buenas>b{color:light-dark(#11663a,#7fd6a2)}.bn{font-size:15px;margin:6px 0 2px}.bn span{font-size:24px;font-weight:750;color:#1f9d55;margin-right:4px;font-variant-numeric:tabular-nums}.bn2{font-size:14px;color:light-dark(#11663a,#a8e6c0);font-weight:600;margin-bottom:4px}.buenas .ptop{margin-top:6px}.rcp{margin:8px 0 10px;padding:10px 12px;border-radius:10px;background:light-dark(#fff,#0f2619);border:1px solid light-dark(#bfe5cd,#245a3c);font-size:14px;line-height:1.35}.rcp b{display:block;font-size:22px;font-weight:750;color:#1f9d55}.rcp small{display:block;margin-top:3px;color:var(--mut);font-size:12px}.rcp .cta{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.rcp .cta button{flex:1 1 140px;min-height:40px;border-radius:10px;font-size:14px;font-weight:650;border:1px solid #1f9d55;background:#1f9d55;color:#fff;padding:6px 10px}.rcp .cta button.g{background:transparent;color:light-dark(#11663a,#7fd6a2)}.bnp{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}.buenas .pcl{display:block;margin-top:6px}
+.perres{display:flex;align-items:center;gap:8px;margin:0 0 4px}.perres>span{font-size:13px;color:var(--mut);flex:none}
+.perchips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:var(--bg2);border-radius:10px;padding:3px;flex:1}.perchips::-webkit-scrollbar{display:none}
+.perchips button{flex:1 1 0;min-width:0;border:0;background:none;border-radius:8px;font-size:13.5px;padding:6px 2px;color:var(--ink);min-height:32px;white-space:nowrap}
+.perchips button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:650}
+.perexp{font-size:12.5px;color:var(--mut);margin:2px 0 10px}
+.novres{background:var(--bg2);border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 12px;line-height:1.35}.novres .nt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.novres b{margin-right:4px}.novres a{white-space:nowrap}
+.ciud{background:var(--bg2);border-radius:12px;padding:10px 12px;margin:0 0 8px}.ciud>b{display:block;font-size:14px;margin-bottom:4px}
+.ciud button{display:grid;grid-template-columns:minmax(0,1fr) 34% 40px;gap:8px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:7px 0;text-align:left;color:var(--ink);font-size:14px}
+.ciud .otras{display:grid;grid-template-columns:minmax(0,1fr) 34% 40px;gap:8px;align-items:center;border-top:1px dashed var(--line);padding:7px 0;font-size:14px;color:var(--mut)}.ciud .otras .cn{white-space:normal}
+.ciud button:first-of-type{border-top:0}.ciud .sw{width:10px;height:10px;border-radius:3px}
+.ciud .cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ciud .cn small{display:block;font-size:11.5px;color:var(--mut)}.ciud .cb{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.ciud .cb i{display:block;height:100%;border-radius:5px}.ciud .cp{font-weight:650;font-size:13.5px;text-align:right;font-variant-numeric:tabular-nums}.ciud .ch{display:grid;grid-template-columns:minmax(0,1fr) 34% 40px;gap:8px;font-size:11.5px;color:var(--mut);margin-bottom:2px}.ciud .ch span:last-child{text-align:right}
+.buscar{width:100%;margin:0 0 6px}
+.infhead{margin-left:auto;min-height:40px;padding:0 14px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.vertodos{display:flex;width:100%;justify-content:center;margin:6px 0 4px}
+.dn{background:var(--bg2);border-radius:12px;padding:10px 6px 8px;text-align:center}
+.dn svg{width:82px;height:82px;display:block;margin:0 auto}
+.dn b{display:block;font-size:14px;margin-top:4px}
+.dn small{display:block;font-size:11.5px;color:var(--mut);line-height:1.35}
+.dn i,.cd{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.opc{grid-column:1/-1;background:var(--bg2);border-radius:12px;padding:10px 12px}
+.opc b{font-size:14px}
+.opr{display:grid;grid-template-columns:84px minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:13px;margin-top:6px}
+.opr .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line)}
+.opr .sb i{display:block;height:100%}
+.opr span:last-child{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.prog{background:var(--bg2);border-radius:12px;padding:12px;margin-bottom:6px}
+.prog>b{font-size:15px}.pe{margin:6px 0 0;font-size:13.5px;color:var(--mut)}
+.pg{display:grid;gap:4px;margin:8px 0 10px;font-size:14px}
+.pg>div{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+.pl{font-weight:650}.up{color:#1f9d55;font-weight:650;white-space:nowrap}.dn{color:#d7263d;white-space:nowrap}
+.pch{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;height:96px}
+.pc{display:grid;grid-template-rows:1fr 1fr 14px;min-width:0}
+.pu,.pd{position:relative}.pu{border-bottom:1px solid var(--line)}
+.pu i,.pd i{position:absolute;left:12%;right:12%;display:block;border-radius:2px}
+.pu i{bottom:0;background:#1f9d55}.pd i{top:0;background:#d7263d}
+.pc span{font-size:10px;color:var(--mut);text-align:center;line-height:14px;white-space:nowrap}
+.pcl{display:block;margin-top:4px;font-size:11.5px;color:var(--mut)}
+.ptop{margin-top:10px;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ptop button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 10px;font-size:13px;min-height:34px}
+.ptop b{color:#1f9d55}
+.evos{width:100%;height:auto;display:block;margin-top:6px}
+.lk{border:0;background:none;color:var(--acc);font-weight:650;padding:0;font-size:inherit;text-decoration:underline;min-height:0}
+.rtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg2);border-radius:12px;padding:4px;margin:0 0 12px}
+.rtabs button{border:0;background:none;border-radius:9px;padding:8px 6px;font-size:15px;font-weight:650;color:var(--ink);min-height:48px;line-height:1.15}
+.rtabs button small{display:block;font-size:11.5px;font-weight:400;color:var(--mut)}
+.rtabs button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px #0002}
+.arbint{font-size:14px;color:var(--mut);margin:0 0 10px}
+.sinc{font-size:13px;color:var(--mut);margin:2px 0 8px}
+.aest{display:grid;gap:6px}
+.aest button{text-align:left;border:1.5px solid var(--line);background:var(--bg);border-left-width:6px;border-radius:10px;padding:8px 10px;color:var(--ink);min-height:48px}
+.aest button b{display:block;font-size:15px}.aest button small{display:block;font-size:12.5px;color:var(--mut);line-height:1.3}
+.aest .c{border-left-color:#7b2cbf}.aest .c[aria-pressed=true]{border-color:#7b2cbf}.aest .r{border-left-color:#d7263d}.aest .a{border-left-color:#f0b400}.aest .v{border-left-color:#1f9d55}.aest .ok{border-left-color:#9aa3ad}
+.aest button[aria-pressed=true]{border-color:var(--ink);border-left-width:6px;background:var(--bg2)}.aest .r[aria-pressed=true]{border-color:#d7263d}.aest .a[aria-pressed=true]{border-color:#f0b400}.aest .v[aria-pressed=true],.aest .ok[aria-pressed=true]{border-color:#1f9d55}
+.aconf{font-size:13px;margin:8px 0 0;padding:8px 10px;border-radius:8px;background:light-dark(#fff4e5,#3a2a10)}
+#aFotoPrev img{max-width:100%;max-height:180px;border-radius:8px;display:block;margin:8px 0 4px}
+.arbbar{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.arbbar[hidden],#rutaGo[hidden]{display:none}
+.nvbg{position:fixed;inset:0;background:#0007;z-index:4000;display:grid;place-items:center;padding:16px}.nvbg[hidden]{display:none}
+.nvc{background:var(--bg);color:var(--ink);border-radius:16px;max-width:420px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px #0006;max-height:90vh;overflow:auto}
+.nvc .tg{display:inline-block;background:#1f9d55;color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;letter-spacing:.03em}
+.nvc h2{font-size:20px;line-height:1.25;margin:10px 0 6px}.nvc p{font-size:14.5px;color:var(--mut);margin:0 0 10px;line-height:1.4}
+.nvc ul{margin:0 0 14px;padding-left:18px;font-size:14.5px;line-height:1.4}.nvc li{margin:5px 0}
+.nvc .bt{display:grid;gap:8px}.nvc .bt .btn{width:100%}.arbbar::-webkit-scrollbar{display:none}
+.arbbar button{flex:none;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13.5px;min-height:34px;white-space:nowrap}
+.arbbar button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.arbbar button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg);font-weight:650}
+.arbbar .add{background:#1f9d55;border-color:#1f9d55;color:#fff;font-weight:650}
+.arbbar .lst{font-weight:650}
+.arbbar select{flex:none;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 8px;font-size:13.5px;min-height:34px;font-weight:650}
+.rsub{font-size:13.5px;color:var(--mut);margin:0 0 8px}
+.ropts{display:flex;gap:4px;background:var(--bg2);border-radius:10px;padding:3px;margin-bottom:8px}
+.ropts button{flex:1;border:0;background:none;border-radius:8px;padding:6px 2px;font-size:13.5px;min-height:34px;color:var(--ink)}
+.ropts button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:650}
+.racc{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:8px}
+.rlist{list-style:none;padding:0;margin:0}
+.rlist li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.rlist .c{width:8px;align-self:stretch;border-radius:4px}
+.rlist .t{font-size:14.5px;line-height:1.3;min-width:0}.rlist .t small{display:block;font-size:12.5px;color:var(--mut)}
+.rlist .b{display:flex;gap:6px;align-items:center}.rlist img{width:44px;height:44px;object-fit:cover;border-radius:6px}
+.rlist .b a,.rlist .b button{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:var(--ink);text-decoration:none;white-space:nowrap}
+.rmore{font-size:13px;color:var(--mut);text-align:center;padding:10px 0}
+.pp .ad{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.pp .ad figure{margin:0}.pp .ad img{width:100%;height:90px;object-fit:cover;border-radius:6px;display:block}.pp .ad figcaption{font-size:11.5px;color:var(--mut)}
+.pp .desp{display:block;width:100%;margin-top:8px;border:1.5px solid #1f9d55;background:#1f9d55;color:#fff;border-radius:8px;padding:7px;font-weight:650;font-size:13.5px}
+.pp .ir{display:inline-block;margin-top:6px;font-size:13px}
+.pp .arbest{display:grid;gap:4px;margin-top:6px}.pp .arbest[hidden]{display:none}.pp .arbest button{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 8px;font-size:13px}.pp .arbest button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+#arbToast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);max-width:min(92vw,420px);background:#1b1f24;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;z-index:3000;opacity:0;pointer-events:none;transition:.25s}#arbToast.show{opacity:1;transform:translate(-50%,0)}#arbToast.ok{background:#11663a}
+.loc.ok{background:light-dark(#e8f6ee,#163324)}
+.arb-m.nc{opacity:.55;border-style:dashed}
+.arb5{grid-template-columns:1fr 1fr}.arb5 .full{grid-column:1/-1}
+#qArbol .yn button{font-size:14.5px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px}
+#qArbol .yn button small{font-weight:400;font-size:11.5px;color:var(--mut)}
+#qArbol.hl{outline:3px solid var(--acc);outline-offset:6px;border-radius:8px;transition:outline-color .4s}
+.ub2{grid-template-columns:1fr 1fr!important}
+#fotoBox{margin-top:10px}.fotob{width:100%;cursor:pointer}
+#fotoPrev{display:flex;align-items:center;gap:12px;margin-top:8px}#fotoPrev[hidden]{display:none}
+#fotoImg{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.fotoh{display:block;color:var(--mut);font-size:12.5px;margin-top:6px}
+.arb-g{border-radius:50%;background:#fff;border:4px solid #1f9d55;box-shadow:0 2px 6px #0006;display:grid;place-items:center;font:700 14px/1 system-ui,sans-serif;color:#1b1f24;box-sizing:border-box}
+.arb-m{position:relative;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid #1f9d55;box-shadow:0 1px 5px #0007;display:grid;place-items:center}
+.arb-m.lev{border-color:#1f9d55;opacity:.85}.arb-m .chk{position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:#1f9d55;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;font-style:normal}
+.arbv{display:flex;gap:6px;margin-top:8px}.arbv button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 4px;font-size:13.5px;font-weight:600}.arbv button[data-av="0"]{border-color:#1f9d55;color:#1f9d55}.arbv button:disabled{opacity:.5}.arbv-ok{margin-top:6px;color:#1f9d55}
+.about .gr{color:var(--mut)}
+.arb-m b{position:absolute;top:-8px;right:-9px;background:#14181d;color:#fff;font:700 10px/16px system-ui;min-width:16px;height:16px;border-radius:8px;padding:0 4px;text-align:center}
+.arb-m .bolt{position:absolute;bottom:-6px;right:-7px;width:15px;height:15px;border-radius:50%;background:#7b2cbf;display:grid;place-items:center}
+.arbt{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+.arbt th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:4px 4px 4px 0;border-bottom:1px solid var(--line)}
+.arbt td{padding:7px 4px 7px 0;border-bottom:1px solid var(--line)}.arbt td:not(:first-child),.arbt th:not(:first-child){text-align:right;white-space:nowrap}
+.arbt tr[data-id]{cursor:pointer}
+.gal-h{font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 6px}
+.gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.gal button{padding:0;border:3px solid var(--line);border-radius:10px;overflow:hidden;aspect-ratio:1;background:var(--bg2)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.pp .pfotos{display:flex;gap:6px;margin-top:8px}.pp .pfotos img{width:76px;height:76px;object-fit:cover;border-radius:8px;display:block}
+.yn button.neu[aria-pressed=true]{border-color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 14%,var(--bg))!important}
+.lh{margin:14px 0 6px;font-size:17px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.ctl select{border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);font-size:15px;min-height:46px;margin-bottom:8px}
+.rk{list-style:none;margin:0;padding:0}
+.rk li{border-top:1px solid var(--line)}
+.rk button{width:100%;background:none;border:0;text-align:left;padding:11px 2px;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.rk .sw{width:14px;height:14px;border-radius:4px}
+.rk .nm{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .n{font-size:12.5px;color:var(--mut);white-space:nowrap}
+.rk .bars{grid-column:2/4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px;color:var(--mut)}
+.bar{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--bad)}
+.subh{font-size:13px;color:var(--mut);margin:14px 0 4px;font-weight:600}
+</style>
+<section class="sheet" id="sheetList" aria-labelledby="hList" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hList">Resumen</h2><a class="btn primary infhead" href="informe.html" target="_blank" rel="noopener">Ver informe en vivo</a><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="prog buenas" id="prog"></div>
+  <div class="perres"><div class="perchips" id="perRes" role="group" aria-label="Período"></div></div>
+  <p class="perexp" id="perExp"></p>
+  <div class="novres" id="novRes" hidden></div>
+  <div class="stats" id="stats"></div>
+  <div class="charts" id="charts"></div>
+  <div class="ciud" id="ciud"></div>
+  <h3 class="lh" id="rkH">Barrios más críticos</h3>
+  <input class="search buscar" id="q" type="search" placeholder="Buscar mi barrio…" aria-label="Buscar barrio" autocomplete="off">
+  <ul class="rk" id="rk"></ul>
+  <p id="statsAll" style="margin:10px 0 4px;font-size:13px;color:var(--mut);text-align:center"></p>
+  <div hidden>
+    <select id="sort"><option value="crit">Más críticos</option></select><div id="colF"></div>
+    <button id="verTodos"></button><div id="ndH"></div><ul id="rkNd"></ul><div id="arbRes"></div>
+  </div>
+  <details class="open" id="open">
+    <summary>Datos abiertos y descargas</summary>
+    <p>Iniciativa ciudadana independiente, no oficial. Todos los reportes son públicos y anónimos, con licencia libre (CC BY 4.0). Descargalos para analizarlos en Excel, QGIS o Power BI.</p>
+    <div class="dl">
+      <button class="btn ghost" data-dl="barrios-csv">Resumen por barrio <small>CSV · período elegido</small></button>
+      <button class="btn ghost" data-dl="barrios-geojson">Barrios con estado <small>GeoJSON · para QGIS</small></button>
+      <button class="btn ghost" data-dl="reportes-csv">Todos los reportes <small>CSV · historial completo</small></button>
+      <button class="btn ghost" data-dl="reportes-geojson">Todos los reportes <small>GeoJSON · historial completo</small></button>
+      <button class="btn ghost" data-dl="arboles-csv">Árboles caídos <small>CSV · por cuadra, con link a Maps</small></button>
+      <button class="btn ghost" data-dl="cambios-csv">Cambios de estado <small>CSV · últimas 24 h</small></button>
+      <button class="btn ghost" data-dl="puntos-csv">Puntos de ayuda <small>CSV · con estado actual</small></button>
+      <button class="btn ghost" data-dl="puntos-geojson">Puntos de ayuda <small>GeoJSON · para QGIS</small></button>
+    </div>
+    <p class="err" id="dlMsg" role="status" style="color:var(--mut)"></p>
+    <p class="api" id="api"></p>
+  </details>
+</section>
+<style>
+.open{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.open summary{cursor:pointer;font-weight:650;font-size:15px;padding:6px 0;list-style:none}.open summary::-webkit-details-marker{display:none}.open summary::after{content:" ▾";color:var(--mut)}.open[open] summary::after{content:" ▴"}.open[open] summary{margin-bottom:6px}
+.open h3{margin:0 0 4px;font-size:17px}
+.open p{font-size:13.5px;color:var(--mut);margin:0 0 10px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.dl .btn{flex-direction:column;gap:0;font-size:14.5px;min-height:56px;padding:6px 10px;width:100%}
+.dl small{font-weight:400;font-size:12px;color:var(--mut)}
+.api code{font-size:12px;overflow-wrap:anywhere;background:var(--bg2);padding:1px 4px;border-radius:4px}
+</style>
+
+<style>
+.about{background:var(--bg2);border-radius:12px;padding:12px;font-size:14px;line-height:1.5;margin:2px 0 6px}
+.ig .about a{display:inline;background:none;color:var(--acc);padding:0;min-height:0;min-width:0;font-weight:650;text-decoration:underline;white-space:normal}
+.arbol{width:100%;justify-content:flex-start;text-align:left;background:#e8f5ec;color:#14532d;border:1px solid #b7e1c4;margin:4px 0 4px;padding:10px 12px;min-height:58px}
+.arbol span{display:flex;flex-direction:column;font-size:15px}.arbol small{font-weight:400;font-size:12.5px;color:#3f6b4f}
+.ig h3{font-size:14px;color:var(--mut);margin:16px 0 6px;font-weight:650}
+.ig ul{list-style:none;margin:0;padding:0}
+.ig li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.ig .t{flex:1;font-size:15px}.ig .t small{display:block;color:var(--mut);font-size:13px}
+.ig a{flex:none;min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;display:inline-flex;align-items:center;font-weight:650;text-decoration:none;background:var(--acc);color:#fff;white-space:nowrap}
+.ig a.wa2{background:#1fa855}
+.ig a.web{background:none;color:var(--acc);border:1.5px solid var(--acc)}
+.ig li[hidden],.igg[hidden]{display:none}
+.iq{display:block;margin:4px 0 12px}.iq span{display:block;font-size:14px;color:var(--mut);font-weight:650;margin-bottom:6px}
+.iq input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:17px}
+.iq0{color:var(--mut);font-size:15px;margin:8px 0}
+.igg{border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}
+.igg summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;font-size:17px;font-weight:700}
+.igg summary::-webkit-details-marker{display:none}
+.igg summary::after{content:"";flex:none;width:10px;height:10px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0 0;opacity:.7}
+.igg[open] summary::after{transform:rotate(-135deg);margin-top:6px}
+.igg summary span{margin-left:auto;font-size:13px;font-weight:650;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.igg ul{padding:0 14px}.igg .t{font-size:16px}.igg .t small{font-size:14px}
+.ig .about{margin-top:18px}
+.about .mas{display:block;margin-top:8px;font-size:13px}
+.nov{margin:10px 0 12px;font-size:13.5px}.nov b{font-size:13.5px}.nov ul{list-style:none;margin:4px 0 4px;padding:0}.nov li{display:grid;grid-template-columns:42px 1fr;gap:6px;padding:3px 0;border:0;line-height:1.35}.nov li span{color:var(--mut,#667);font-variant-numeric:tabular-nums}.nov a{font-size:13px}
+a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;pointer-events:none}
+.tips{margin:6px 0 0;padding-left:20px;font-size:14.5px}.tips li{margin:6px 0;display:list-item;border:0;padding:0}
+.upd{font-size:12px;color:var(--mut);margin-top:14px}
+</style>
+<section class="sheet" id="sheetShare" aria-labelledby="hShare" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hShare">Compartir el mapa</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <p class="shtxt" id="shTxt"></p>
+  <div class="shbtns">
+    <a class="shb" id="shWa" target="_blank" rel="noopener" style="--c:#25d366">WhatsApp</a>
+    <a class="shb" id="shFb" target="_blank" rel="noopener" style="--c:#1877f2">Facebook</a>
+    <a class="shb" id="shX" target="_blank" rel="noopener" style="--c:#000">X (Twitter)</a>
+    <a class="shb" id="shTg" target="_blank" rel="noopener" style="--c:#229ed9">Telegram</a>
+    <button class="shb" id="shCopy" type="button" style="--c:#475569">Copiar texto y link</button>
+    <button class="shb" id="shMas" type="button" hidden style="--c:#475569">Otras apps (Instagram…)</button>
+  </div>
+  <p class="shnota" id="shNota" role="status">Para Instagram: tocá «Copiar texto y link» y pegalo en tu historia o publicación.</p>
+</section>
+<section class="sheet" id="sheetInfo" aria-labelledby="hInfo" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hInfo">Teléfonos útiles</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="ig" id="infoBody"></div>
+</section>
+
+<style>
+.ay-m{position:relative;width:28px;height:26px;display:grid;place-items:center;filter:drop-shadow(0 2px 3px #0006)}
+.ay-m .hz{position:absolute;inset:0;width:100%;height:100%;fill:#2563eb;stroke:#fff;stroke-width:2.4}
+.ay-m>svg:not(.hz){position:relative;margin-top:-3px}
+.ay-m.old .hz{fill:#5b7fc4}.ay-m.off{width:20px;height:19px;opacity:.7;filter:none}.ay-m.off .hz{fill:#9aa3ad;stroke-width:2.6}
+.tchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.tchip{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.st{font-size:12.5px;font-weight:600}.st.ok{color:#1f9d55}.st.old{color:#a16207}.st.off{color:#b91c1c}
+.pp .acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.pp .acts button,.pp .acts a{min-height:40px;border-radius:10px;border:0;font-weight:650;font-size:13.5px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.pp .acts .y{background:#1f9d55;color:#fff}.pp .acts .n{background:#f3f4f6;color:#b91c1c}
+.pp .acts .c{grid-column:1/-1;background:#2563eb;color:#fff}
+.pp .vmsg{font-size:12.5px;color:#555;margin-top:6px;min-height:16px}
+.pp .by{font-size:12px;color:#1f9d55;font-weight:600}
+.ay-add{width:100%;margin:2px 0 12px}
+.ay-f{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.ay-f::-webkit-scrollbar{display:none}
+.ayl{list-style:none;margin:0;padding:0}
+.ayl li{border-top:1px solid var(--line)}
+.ayl button{width:100%;background:none;border:0;text-align:left;padding:11px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+.ayl .nm{font-weight:650;font-size:15px}
+.ayl .d{font-size:13px;color:var(--mut);white-space:nowrap}
+.ayl .tchips{grid-column:1/-1;margin:2px 0 0}
+.ayl .sub{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.tsel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tsel button{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left}
+.tsel button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+.fld{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--bg);font-size:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin-top:14px}
+.chk input{width:22px;height:22px;flex:none;margin:1px 0 0}
+</style>
+<section class="sheet" id="sheetAyuda" aria-labelledby="hAyuda" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hAyuda">Ollas, refugios y ayuda</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <p style="margin:0 0 10px;font-size:14px;color:var(--mut)">Ollas populares, centros de acopio, refugios y vecinos que ofrecen comida, agua, ropa, colchones, carga de celulares y más. Confirmá si siguen activos cuando pases.</p>
+  <button class="btn primary ay-add" id="openAddPunto">Estoy ayudando: publicar mi punto</button>
+  <div class="ay-f" id="ayFilter"></div>
+  <ul class="ayl" id="ayList"></ul>
+</section>
+<section class="sheet" id="sheetPunto" aria-labelledby="hPunto" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hPunto">Cargar punto de ayuda</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div id="ptForm">
+    <div class="q" style="margin-top:4px"><span>¿Qué ofrecen?</span><div class="tsel" id="ptTipos"></div></div>
+    <div class="q"><span>Nombre del lugar</span><input class="fld" id="ptNombre" maxlength="80" placeholder="Ej: Olla popular Barrio San Pedro" autocomplete="off"></div>
+    <div class="q"><span>Horario <small style="font-weight:400;color:var(--mut)">(opcional)</small></span><input class="fld" id="ptHorario" maxlength="80" placeholder="Ej: almuerzo de 11 a 13 h, lunes a sábado" autocomplete="off"></div>
+    <div class="q"><span>Ubicación</span>
+      <div class="loc" id="ptLoc"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/></svg><div class="t" id="ptLocTxt">Marcá dónde está el lugar</div></div>
+      <div class="locbtns"><button class="btn ghost" id="ptGps">Estoy ahí (GPS)</button><button class="btn ghost" id="ptPick">Marcar en el mapa</button></div></div>
+    <div class="q"><span>Detalles <small style="font-weight:400;color:var(--mut)">(opcional)</small></span>
+      <textarea id="ptDetalle" maxlength="300" placeholder="Ej: Necesitamos arroz, aceite y voluntarios para servir."></textarea></div>
+    <div class="q"><span>Foto del lugar <small style="font-weight:400;color:var(--mut)">(opcional)</small></span>
+      <label class="btn ghost fotob"><input type="file" id="ptFotoIn" accept="image/*" hidden><span id="ptFotoLbl">Sacar o elegir foto</span></label>
+      <div id="ptFotoPrev" hidden><img id="ptFotoImg" alt="Vista previa de la foto"><button type="button" class="lk" id="ptFotoDel">Quitar foto</button></div>
+      <small class="ptfn">No subas fotos donde se vean caras de personas que reciben ayuda.</small></div>
+    <div class="q"><span>Contacto público <small style="font-weight:400;color:var(--mut)">(opcional, se muestra a todos)</small></span><input class="fld" id="ptContacto" maxlength="40" inputmode="tel" placeholder="Ej: 0981 123 456"></div>
+    <label class="chk"><input type="checkbox" id="ptResp"> <span>Soy el responsable de este lugar o tengo su permiso para publicarlo</span></label>
+    <div class="err" id="ptErr" role="alert"></div>
+    <button class="btn primary send" id="ptSend">Publicar punto</button>
+    <p class="privacy">Los puntos son públicos. Si alguien confirma que «ya no está», deja de destacarse en el mapa.</p>
+  </div>
+  <div class="done" id="ptDone" hidden>
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#1f9d55"/><path d="M17 29l7 7 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3>¡Gracias! Punto publicado</h3>
+    <p>Ya aparece en el mapa. Si cambia algo (cierran, se corta el internet), abrí el punto y tocá «Ya no está».</p>
+    <a class="btn wa" id="ptWa" href="#" target="_blank" rel="noopener">Avisar por WhatsApp</a>
+    <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
+  </div>
+</section>
+
+<script src="config.js?v=20261214n"></script>
+<script src="barrios.js?v=ga1"></script>
+<script src="ciudades.js?v=ga1"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=20261214n"></script>
+</body>
+</html>
