@@ -59,6 +59,8 @@ window.CONFIG = {
   // "hasta": fecha y hora en que el aviso se borra solo (hora de Paraguay). Sin "hasta", queda siempre.
   CINTA: [
     { texto: "⚠ URGENTE HOY 14/12: Ruta 6 CERRADA en la zona de Arroyo Porã por desborde de agua, todo el día. No intentes cruzar: imposible de transitar.", urgente: true, hasta: "2026-12-15T06:00:00-03:00" },
+    // Fuente: Meteorología Encarnación, 18/12/2026 16:35
+    { texto: "⛈ ALERTA DE TORMENTA HOY 18/12: tormentas intensas en Encarnación y Cambyretá. Puede llover mucho en poco tiempo, con rayos y ráfagas fuertes. Quedate bajo techo y lejos de cables caídos. (Fuente: Meteorología Encarnación)", urgente: true, hasta: "2026-12-19T08:00:00-03:00" },
     // Fuente: comunicado de la Municipalidad de Cambyretá (14/12/2026)
     { texto: "🏠 CAMBYRETÁ: albergue habilitado para familias afectadas en el Polideportivo Nene Penzkofer (al lado de la Municipalidad). Emergencias Municipalidad de Cambyretá: 0985 759402", urgente: true },
     { texto: "EMERGENCIAS: Policía 911 · Bomberos 132 · Ambulancia (SEME) 141", urgente: true },

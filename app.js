@@ -382,6 +382,17 @@ function renderLive() {
     ? pre + " · " + fmt(STATS.vecinos) + " vecinos reportaron. ¡Sumate!"
     : pre + " · " + fmt(STATS.vecinos) + " vecinos · " + fmt(STATS.ultima_hora) + " en la última hora";
 }
+// fecha y hora de Paraguay arriba, debajo del título (se actualiza sola)
+function pintarHoy() {
+  const el = document.getElementById("hoy"); if (!el) return;
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("es-PY", { timeZone: "America/Asuncion", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+    const dia = p.weekday.charAt(0).toUpperCase() + p.weekday.slice(1);
+    el.textContent = `${dia} ${p.day}/${p.month} · ${p.hour}:${p.minute} h`;
+    el.title = "Fecha y hora de Paraguay";
+  } catch (e) { el.hidden = true; }
+}
+pintarHoy(); setInterval(pintarHoy, 15000);
 async function loadStats() { try { STATS = await store.stats(); renderLive(); renderStatsBox(); if (typeof renderArbRes === "function") renderArbRes(); } catch (e) { console.error(e); } }
 function current() {
   const cut = Date.now() - view.hours * 3600e3;

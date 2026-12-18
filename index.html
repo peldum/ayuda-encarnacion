@@ -54,6 +54,7 @@ button{cursor:pointer}
 .info{margin-left:-6px}.clock{text-align:right;line-height:1.1;flex:none}.clock b{display:block;font-size:18px;color:#ffb3bd;font-variant-numeric:tabular-nums}.clock span{font-size:11px;color:#c9d1d9}
 .info .ti{font-size:19px;line-height:22px;height:22px}.info{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;color:#fff;font-size:11px;min-width:44px;min-height:44px;justify-content:center}
 @media(max-width:430px){.city{display:none}.top{gap:6px;padding-inline:12px}.top h1{font-size:16px;white-space:nowrap}.info{min-width:40px}.info span{font-size:10.5px}}@media(max-width:360px){.top h1{font-size:15px}.clock span{display:none}}
+.hoy{font-size:13.5px;font-weight:700;color:#ffd27a;margin-top:1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .live{display:flex;align-items:center;gap:6px;font-size:13px;color:#c9d1d9;margin-top:2px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--nd);flex:none}
 .dot.on{background:#3ddc84;box-shadow:0 0 0 0 #3ddc8488;animation:pulse 2s infinite}
@@ -110,6 +111,7 @@ button{cursor:pointer}
 </style>
 <header class="top" id="top">
   <div class="tl"><h1>Mapa de ayuda <span class="city">· Encarnación y Cambyretá</span></h1>
+  <div class="hoy" id="hoy"></div>
   <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Cargando…</span></div></div>
   <div class="clock" id="clock" hidden><b id="clockH"></b><span>de corte</span></div>
   <button class="info" id="temaBtn" aria-label="Cambiar a modo claro"><span class="ti" aria-hidden="true">☀️</span><span class="tl">Claro</span></button>
@@ -690,11 +692,11 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
   </div>
 </section>
 
-<script src="config.js?v=20261214o"></script>
+<script src="config.js?v=20261218a"></script>
 <script src="barrios.js?v=ga1"></script>
 <script src="ciudades.js?v=ga1"></script>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=20261214o"></script>
+<script src="app.js?v=20261218a"></script>
 </body>
 </html>
