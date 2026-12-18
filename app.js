@@ -465,6 +465,43 @@ wireTiles(base); base.addTo(map);
 const REPO = /^https:\/\//.test(C.REPO_URL || "") ? C.REPO_URL : "";
 map.attributionControl.setPrefix("Iniciativa ciudadana · <a href=\"terminos.html\" target=\"_blank\" rel=\"noopener\">Términos</a>" + (REPO ? ` · <a href="${esc(REPO)}" target="_blank" rel="noopener">Código abierto</a>` : ""));
 L.control.zoom({ position: "topright" }).addTo(map);
+
+/* ---------- satélite del tiempo (GOES-19, infrarrojo; imágenes gratis de la NASA, sin clave ni cookies) ---------- */
+// Es la misma imagen que publican los meteorólogos: rojo y amarillo = nubes de tormenta muy altas y frías.
+// Va en su propia capa, para que el modo oscuro no le invierta los colores.
+map.createPane("sat"); map.getPane("sat").style.zIndex = 350; map.getPane("sat").style.pointerEvents = "none";
+const SAT_URL = (t) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_Band13_Clean_Infrared/default/${t}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`;
+let satLayer = null, satOn = false, satTimer = null, satT = null;
+const satCtl = L.control({ position: "topright" });
+satCtl.onAdd = () => {
+  const d = L.DomUtil.create("div", "satc");
+  d.innerHTML = '<button type="button" id="satBtn" aria-pressed="false" aria-label="Ver la imagen del satélite: por dónde vienen las tormentas"><span aria-hidden="true">☁</span><small>Satélite</small></button><div class="satinfo" id="satInfo" hidden></div>';
+  L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+  return d;
+};
+satCtl.addTo(map);
+// créditos de abajo: en el celular, una sola línea chiquita; al tocarla se ven completos
+map.attributionControl.getContainer().addEventListener("click", (e) => { if (e.target.closest("a")) return; e.currentTarget.classList.toggle("abierto"); });
+const horaPY = (iso) => new Intl.DateTimeFormat("es-PY", { timeZone: "America/Asuncion", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+async function satCargar() {
+  const info = $("#satInfo");
+  try {
+    // la última foto disponible: la NASA dice de qué hora es en un encabezado
+    const r = await fetch(SAT_URL("default").replace("{z}/{y}/{x}", "6/37/22"), { cache: "no-store" });
+    const t = r.headers.get("layer-time-actual") || "default";
+    if (t !== satT) { satT = t; if (satLayer) satLayer.setUrl(SAT_URL(t)); else satLayer = L.tileLayer(SAT_URL(t), { pane: "sat", opacity: 0.6, maxNativeZoom: 6, maxZoom: 19, attribution: 'Satélite: NASA GIBS / NOAA GOES-19' }); }
+    if (satOn && !map.hasLayer(satLayer)) satLayer.addTo(map);
+    const min = t === "default" ? null : Math.round((Date.now() - Date.parse(t)) / 60000);
+    info.innerHTML = `<b>Satélite del tiempo</b><span><i class="sr"></i>Rojo y amarillo: tormenta fuerte</span><span><i class="sg"></i>Gris: nubes o cielo tranquilo</span><small>${t === "default" ? "Foto más reciente" : "Foto de las " + horaPY(t) + (min > 90 ? " (hace " + Math.round(min / 60) + " h)" : "")}. Se renueva sola. Fuente: NASA.</small>`;
+  } catch (e) { info.innerHTML = "<b>Satélite del tiempo</b><small>No se pudo cargar la imagen. Revisá tu conexión.</small>"; }
+}
+function setSat(on) {
+  satOn = on; $("#satBtn").setAttribute("aria-pressed", on); $("#satInfo").hidden = !on;
+  clearInterval(satTimer);
+  if (on) { satCargar(); satTimer = setInterval(() => { if (document.visibilityState === "visible") satCargar(); }, 10 * 60000); if (map.getZoom() > 8) map.setZoom(7); }
+  else if (satLayer) satLayer.remove();
+}
+document.getElementById("satBtn").addEventListener("click", () => setSat(!satOn));
 let AGG = aggregate();
 const layer = L.geoJSON(window.BARRIOS, {
   style: () => ({ color: isDark() ? "#0d1014" : "#ffffff", weight: 1.2, fillColor: COL.nd, fillOpacity: 0.55 }),
