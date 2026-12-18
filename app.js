@@ -226,7 +226,7 @@ const Supa = {
       .subscribe((st) => setStatus(st === "SUBSCRIBED"));
   },
   async loadPuntos() {
-    const since = new Date(Date.now() - 30 * 86400e3).toISOString(), vs = new Date(Date.now() - 72 * 3600e3).toISOString();
+    const since = new Date(Date.now() - 30 * 86400e3).toISOString(), vs = new Date(Date.now() - 8 * 86400e3).toISOString();   // confirmaciones de los últimos 8 días (los puntos duran 7 sin confirmar)
     const [a, b] = await Promise.all([
       sb.from("puntos").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(3000),
       sb.from("puntos_votos").select("punto_id,device_id,activo,created_at").gte("created_at", vs).order("created_at", { ascending: false }).limit(10000)
@@ -329,7 +329,7 @@ const store = DEMO ? Demo : Supa;
 if (!DEMO) sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
 
 /* ---------- estado de la vista ---------- */
-const view = { mode: "general", op: "", hours: 2, pts: true, bar: true, ay: true, sort: "crit", col: "" };
+const view = { mode: "general", op: "", hours: 24, pts: true, bar: true, ay: true, sort: "crit", col: "" };
 // capas que el vecino prendió o apagó (se recuerdan en este equipo)
 var CAPAS = (() => { try { return JSON.parse(localStorage.getItem("sb_capas2")) || {}; } catch (e) { return {}; } })();
 if (typeof CAPAS.bar === "boolean") view.bar = CAPAS.bar;
@@ -1404,7 +1404,7 @@ $("#ops").addEventListener("click", (e) => {
   render(false);
 });
 $("#win").addEventListener("change", (e) => {
-  view.hours = parseFloat(e.target.value) || 2;
+  view.hours = parseFloat(e.target.value) || 24;
   // si se pide un período más largo que lo descargado, se trae lo que falta
   if (!DEMO && view.hours > loadedH) load();
   render();
@@ -2063,7 +2063,7 @@ function addVoto(v) {
   if (!cur || v.created_at >= cur.created_at) m.set(v.device_id, v); VOTOS.set(id, m);
 }
 // Estado de un punto de ayuda (misma lógica que los árboles):
-// · cerrado: 2 vecinos distintos avisan que ya no está después de la última confirmación, o 2 días sin confirmar
+// · cerrado: 2 vecinos distintos avisan que ya no está después de la última confirmación, o 7 días sin confirmar (refugios y ollas duran días en una inundación)
 // · un solo aviso no lo cierra: queda visible con la aclaración
 // · un punto cerrado se ve como corazón gris durante 24 h y después sale del mapa
 function pState(p) {
@@ -2073,7 +2073,7 @@ function pState(p) {
   const noAfter = vs.filter((v) => !v.activo && v.created_at > yesT).map((v) => v.created_at).sort();
   if (noAfter.length >= 2) { const t = noAfter[noAfter.length - 1]; return { k: "off", txt: "Avisaron que ya no está · " + ago(t), si, no, lastYes: yesT, offT: t }; }
   const h = hoursSince(yesT);
-  if (h > 48) return { k: "off", txt: "Sin confirmar hace más de 2 días", si, no, lastYes: yesT, offT: new Date(Date.parse(yesT) + 48 * 3600e3).toISOString() };
+  if (h > 168) return { k: "off", txt: "Sin confirmar hace más de 7 días", si, no, lastYes: yesT, offT: new Date(Date.parse(yesT) + 168 * 3600e3).toISOString() };
   const nota = noAfter.length === 1 ? " · 1 vecino dice que ya no está" : "";
   if (h > 6) return { k: "old", txt: "Sin confirmar " + ago(yesT) + nota, si, no, lastYes: yesT };
   return { k: "ok", txt: (si ? "Confirmado " : "Publicado ") + ago(yesT) + nota, si, no, lastYes: yesT };
