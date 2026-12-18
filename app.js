@@ -486,12 +486,12 @@ satCtl.addTo(map);
 // créditos de abajo: en el celular, una sola línea chiquita; al tocarla se ven completos
 map.attributionControl.getContainer().addEventListener("click", (e) => { if (e.target.closest("a")) return; e.currentTarget.classList.toggle("abierto"); });
 const horaPY = (iso) => new Intl.DateTimeFormat("es-PY", { timeZone: "America/Asuncion", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
-const SAT_LEY = '<b>Satélite del tiempo</b><span><i class="sr"></i>Rojo y amarillo: tormenta fuerte</span><span><i class="sg"></i>Gris: nubes o cielo tranquilo</span>';
+const SAT_LEY = '<b>⛈ Tormentas</b><span><i class="sr"></i>Con color: tormenta</span><span><i class="sw"></i>Blanco o rosa en el rojo: lo más fuerte</span><span><i class="sg"></i>Gris: tranquilo</span>';
 async function satCargar() {
   const info = $("#satInfo"), url = SAT_IMG();
   if (satLayer && satT === url) { if (satOn && !map.hasLayer(satLayer)) satLayer.addTo(map); return; }
   satT = url;
-  if (!satLayer || !map.hasLayer(satLayer)) info.innerHTML = SAT_LEY + '<small>Cargando la imagen del satélite… puede tardar unos segundos.</small>';
+  if (!satLayer || !map.hasLayer(satLayer)) info.innerHTML = SAT_LEY + '<small>Cargando la imagen del satélite…</small>';
   // la hora de la foto (la NASA la dice en un encabezado; se pide sin bajar la imagen)
   const hora = fetch(SAT_HORA, { method: "HEAD", cache: "no-store" }).then((r) => r.headers.get("layer-time-actual")).catch(() => null);
   const img = new Image();
@@ -499,9 +499,9 @@ async function satCargar() {
     if (satLayer) satLayer.setUrl(url); else satLayer = L.imageOverlay(url, SAT_BOX, { pane: "sat", opacity: 0.55, attribution: "Satélite: NASA GIBS / NOAA GOES-19" });
     if (satOn && !map.hasLayer(satLayer)) satLayer.addTo(map);
     const t = await hora, min = t ? Math.round((Date.now() - Date.parse(t)) / 60000) : null;
-    info.innerHTML = SAT_LEY + `<small>${t ? "Foto de las " + horaPY(t) + (min > 90 ? " (hace " + Math.round(min / 60) + " h)" : "") : "Foto más reciente"}. Se renueva sola. Fuente: NASA.</small>`;
+    info.innerHTML = SAT_LEY + `<small>${t ? "Foto de las " + horaPY(t) + (min > 90 ? " (hace " + Math.round(min / 60) + " h)" : "") : "Foto más reciente"} · satélite de la NASA</small>`;
   };
-  img.onerror = () => { satT = null; info.innerHTML = SAT_LEY + "<small>No se pudo cargar la imagen. Revisá tu conexión y tocá de nuevo.</small>"; };
+  img.onerror = () => { satT = null; info.innerHTML = SAT_LEY + "<small>No se pudo cargar. Revisá tu conexión.</small>"; };
   img.src = url;
 }
 function setSat(on) {
@@ -671,6 +671,9 @@ function renderMap(actualizarPuntos = true) {
 }
 // Leyenda: completa en pantallas anchas (compu) y compacta en celulares, donde el espacio vale más
 const LEG_ANCHA = matchMedia("(min-width: 900px)");
+// en el celular el cuadro de colores arranca cerrado (tapaba el mapa); se abre con un botón
+let LEG_ABIERTA = false;
+document.getElementById("legend").addEventListener("click", (e) => { const b = e.target.closest("[data-leg]"); if (!b) return; LEG_ABIERTA = b.dataset.leg === "1"; renderLegend(); });
 function legendFull() {
   const t = { general: "Estado general", inundacion: "Inundación", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Problemas de señal " + view.op : "Problemas de señal" }[view.mode];
   const r = view.mode === "general"
@@ -699,8 +702,10 @@ function renderLegend() {
     : "";
   const arb = typeof arbOn !== "undefined" && arbOn
     ? `<div class="l1"><b>Peligros</b>${[[1, "Vereda o paseo"], [2, "Carril"], [3, "Corta paso"], [4, "Cables"]].map(([v, l]) => `<span><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</span>`).join("")}</div>` : "";
-  $("#legend").innerHTML = est + arb;
-  $("#legend").style.display = est || arb ? "" : "none";
+  const lg = $("#legend");
+  lg.style.display = est || arb ? "" : "none";
+  lg.classList.toggle("cerrada", !LEG_ABIERTA);
+  lg.innerHTML = LEG_ABIERTA ? est + arb + '<button class="legx" data-leg="0">Cerrar ✕</button>' : '<button class="legbtn" data-leg="1">🎨 ¿Qué significan los colores?</button>';
 }
 
 /* ---------- Resumen: período, novedad y ciudades ---------- */

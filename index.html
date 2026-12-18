@@ -58,8 +58,9 @@ button{cursor:pointer}
 .satc button{width:72px;min-height:58px;border-radius:10px;border:2px solid #0003;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;cursor:pointer;box-shadow:0 1px 5px #0004;font:inherit}
 .satc button span{font-size:22px;line-height:1}.satc button small{font-size:11px;font-weight:700;line-height:1.1;text-align:center;padding:0 3px}
 .satc button[aria-pressed=true]{background:#2563eb;color:#fff;border-color:#2563eb}
-.satinfo{width:170px;background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;box-shadow:0 1px 6px #0005;font-size:12.5px;line-height:1.3;display:flex;flex-direction:column;gap:3px}.satinfo[hidden]{display:none}
-.satinfo i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}.satinfo .sr{background:linear-gradient(90deg,#ffd400,#ff2a00)}.satinfo .sg{background:#9aa3ad}.satinfo small{color:var(--mut);font-size:11.5px}
+.satinfo{position:fixed;left:8px;right:8px;bottom:calc(96px + var(--safe-b));z-index:950;background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 10px;box-shadow:0 1px 6px #0005;font-size:12.5px;line-height:1.3;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}.satinfo small{flex-basis:100%}
+@media(min-width:700px){.satinfo{left:auto;right:10px;max-width:520px}}.satinfo[hidden]{display:none}
+.satinfo i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}.satinfo .sr{background:linear-gradient(90deg,#2fd12f,#ffd400,#ff2a00)}.satinfo .sw{background:linear-gradient(90deg,#fff,#ff8fd8);border:1px solid #ff2a00}.satinfo .sg{background:#9aa3ad}.satinfo small{color:var(--mut);font-size:11.5px}
 .hoy{font-size:13.5px;font-weight:700;color:#ffd27a;margin-top:1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .live{display:flex;align-items:center;gap:6px;font-size:13px;color:#c9d1d9;margin-top:2px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--nd);flex:none}
@@ -157,13 +158,13 @@ button{cursor:pointer}
 #map{position:fixed;inset:0;z-index:1;background:var(--bg2)}
 .leaflet-container{font:inherit}
 .leaflet-bottom{bottom:calc(74px + var(--safe-b))}.leaflet-control-attribution{font-size:11px;border-radius:6px 0 0 6px}
-@media(max-width:700px){.leaflet-control-attribution{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 8px);cursor:pointer;opacity:.85}.leaflet-control-attribution.abierto{white-space:normal;opacity:1}}
+@media(max-width:700px){.leaflet-control-attribution{font-size:9px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55vw;cursor:pointer;opacity:.7;padding:0 4px}.leaflet-control-attribution.abierto{max-width:calc(100vw - 8px)}.leaflet-control-attribution.abierto{white-space:normal;opacity:1}}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
 :root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
 .blabel{background:none;border:0;box-shadow:none;color:#1b1f24;font-weight:650;font-size:12px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;padding:0;display:none;white-space:nowrap}
 .blabel::before{display:none}.showlabels .blabel{display:block}
 .clabel{background:rgba(255,255,255,.82);border:0;box-shadow:0 1px 3px rgba(0,0,0,.18);border-radius:6px;color:#1b1f24;font-weight:700;font-size:11.5px;padding:2px 6px;white-space:nowrap;pointer-events:none}.clabel::before{display:none}
-.legend.hide{display:none}.legend{position:fixed;z-index:900;left:10px;max-width:calc(100vw - 72px);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:11.5px;line-height:1.4;box-shadow:0 2px 8px #0002}.legend .l1{display:flex;flex-wrap:wrap;gap:1px 8px;align-items:center}.legend .l1+.l1{margin-top:3px}.legend .l1 span{white-space:nowrap}.legend .l1 b{font-weight:650;margin-right:-1px}.legend .l2{color:var(--mut);font-size:11px;margin-top:1px;display:flex;flex-wrap:wrap;gap:0 9px}.legend .l2>span{white-space:nowrap}.legend .fr{display:inline-flex;margin-right:5px;vertical-align:-1px}.legend .fr i{margin-right:1px}
+.legend.hide{display:none}.legend.cerrada{padding:0;border:0;background:none;box-shadow:none}.legbtn{min-height:40px;padding:6px 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;box-shadow:0 2px 8px #0003;cursor:pointer}.legx{display:block;margin:6px 0 2px auto;min-height:36px;padding:4px 12px;border-radius:18px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.legend{position:fixed;z-index:900;left:10px;max-width:calc(100vw - 72px);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:11.5px;line-height:1.4;box-shadow:0 2px 8px #0002}.legend .l1{display:flex;flex-wrap:wrap;gap:1px 8px;align-items:center}.legend .l1+.l1{margin-top:3px}.legend .l1 span{white-space:nowrap}.legend .l1 b{font-weight:650;margin-right:-1px}.legend .l2{color:var(--mut);font-size:11px;margin-top:1px;display:flex;flex-wrap:wrap;gap:0 9px}.legend .l2>span{white-space:nowrap}.legend .fr{display:inline-flex;margin-right:5px;vertical-align:-1px}.legend .fr i{margin-right:1px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .legend b{display:block;font-size:12px}
 .envio{position:fixed;left:10px;right:10px;bottom:84px;z-index:950;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;box-shadow:0 2px 10px #0003;display:flex;gap:8px;align-items:center}.envio[hidden]{display:none}.envio span{flex:1}.envio.rej{border-color:var(--bad)}.envio button{min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:inherit;font-weight:600;padding:0 10px}.envio .x{background:none;border:0;font-size:20px;padding:0 4px;min-width:36px}
@@ -699,11 +700,11 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
   </div>
 </section>
 
-<script src="config.js?v=20261218e"></script>
+<script src="config.js?v=20261218g"></script>
 <script src="barrios.js?v=ga1"></script>
 <script src="ciudades.js?v=ga1"></script>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=20261218e"></script>
+<script src="app.js?v=20261218g"></script>
 </body>
 </html>
